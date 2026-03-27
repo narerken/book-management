@@ -2,56 +2,42 @@ package handlers
 
 import (
 	"bookmanagement/models"
-	"encoding/json"
 	"net/http"
+
+	"github.com/gin-gonic/gin"
 )
 
 type CategoryHandlerInterface interface {
-	GetAllCategories(w http.ResponseWriter, r *http.Request)
-	CreateCategory(w http.ResponseWriter, r *http.Request)
+	GetAllCategories(c *gin.Context)
+	CreateCategory(c *gin.Context)
 }
 
 type CategoryHandler struct {
 	Categories map[int]models.Category
 }
 
-func (catH *CategoryHandler) GetAllCategories(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-
+func (catH *CategoryHandler) GetAllCategories(c *gin.Context) {
 	var categories []models.Category
 	for _, category := range catH.Categories {
 		categories = append(categories, category)
 	}
 
-	w.WriteHeader(http.StatusOK)
-	err := json.NewEncoder(w).Encode(categories)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+	c.JSON(http.StatusOK, categories)
 }
 
-func (catH *CategoryHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-
+func (catH *CategoryHandler) CreateCategory(c *gin.Context) {
 	var category models.Category
-	err := json.NewDecoder(r.Body).Decode(&category)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if err := c.ShouldBindJSON(&category); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
 	if category.Name == "" {
-		http.Error(w, "name is required", http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "name is required"})
 		return
 	}
 
 	catH.Categories[category.ID] = category
 
-	w.WriteHeader(http.StatusCreated)
-	err = json.NewEncoder(w).Encode(category)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+	c.JSON(http.StatusCreated, category)
 }

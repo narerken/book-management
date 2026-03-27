@@ -2,17 +2,17 @@ package handlers
 
 import (
 	"bookmanagement/models"
-	"encoding/json"
+	"github.com/gin-gonic/gin"
 	"net/http"
 	"strconv"
 )
 
 type BookHandlerInterface interface {
-	GetAllBooks(w http.ResponseWriter, r *http.Request)
-	CreateBook(w http.ResponseWriter, r *http.Request)
-	GetBookById(w http.ResponseWriter, r *http.Request)
-	UpdateBook(w http.ResponseWriter, r *http.Request)
-	DeleteBook(w http.ResponseWriter, r *http.Request)
+	GetAllBooks(c *gin.Context)
+	CreateBook(c *gin.Context)
+	GetBookById(c *gin.Context)
+	UpdateBook(c *gin.Context)
+	DeleteBook(c *gin.Context)
 }
 
 type BookHandler struct {
@@ -23,187 +23,149 @@ type BookHandler struct {
 
 const maxPrice = 100
 
-func (bookH *BookHandler) GetAllBooks(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-
+func (bookH *BookHandler) GetAllBooks(c *gin.Context) {
 	var books []models.Book
 	for _, book := range bookH.Books {
 		books = append(books, book)
 	}
 
-	w.WriteHeader(http.StatusOK)
-	err := json.NewEncoder(w).Encode(books)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+	c.JSON(http.StatusOK, books)
 }
 
-func (bookH *BookHandler) CreateBook(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-
+func (bookH *BookHandler) CreateBook(c *gin.Context) {
 	var book models.Book
-	err := json.NewDecoder(r.Body).Decode(&book)
+	err := c.BindJSON(&book)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
 	if book.Title == "" {
-		http.Error(w, "title is required", http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "title is required"})
 		return
 	}
 
 	if book.AuthorID == 0 {
-		http.Error(w, "author id is required", http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "author id is required"})
 		return
 	}
 
 	if book.CategoryID == 0 {
-		http.Error(w, "category id is required", http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "category id is required"})
 		return
 	}
 
 	if book.Price <= 0 {
-		http.Error(w, "price must be greater than zero", http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "price must be greater than zero"})
 		return
 	}
 
 	if book.Price > maxPrice {
-		http.Error(w, "price is too large ", http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "price is too large"})
 		return
 	}
 
-	_, ok := bookH.Authors[book.AuthorID]
-	if !ok {
-		http.Error(w, "author not found", http.StatusBadRequest)
+	if _, ok := bookH.Authors[book.AuthorID]; !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "author not found"})
 		return
 	}
 
-	_, ok = bookH.Categories[book.CategoryID]
-	if !ok {
-		http.Error(w, "category not found", http.StatusBadRequest)
+	if _, ok := bookH.Categories[book.CategoryID]; !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "category not found"})
 		return
 	}
 
 	bookH.Books[book.ID] = book
 
-	w.WriteHeader(http.StatusCreated)
-	err = json.NewEncoder(w).Encode(book)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+	c.JSON(http.StatusCreated, book)
 }
 
-func (bookH *BookHandler) GetBookById(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-
-	idStr := r.PathValue("id")
+func (bookH *BookHandler) GetBookById(c *gin.Context) {
+	idStr := c.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
 	book, ok := bookH.Books[id]
 	if !ok {
-		http.Error(w, "book not found", http.StatusNotFound)
+		c.JSON(http.StatusOK, gin.H{"error": "book not found"})
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	err = json.NewEncoder(w).Encode(book)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+	c.JSON(http.StatusOK, book)
 }
 
-func (bookH *BookHandler) UpdateBook(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-
-	idStr := r.PathValue("id")
-	id, err := strconv.Atoi(idStr)
+func (bookH *BookHandler) UpdateBook(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
 		return
 	}
 
 	book, ok := bookH.Books[id]
 	if !ok {
-		http.Error(w, "book not found", http.StatusNotFound)
+		c.JSON(http.StatusNotFound, gin.H{"error": "book not found"})
 		return
 	}
 
 	var update models.Book
-	err = json.NewDecoder(r.Body).Decode(&update)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if err := c.ShouldBindJSON(&update); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
 	if update.Title == "" {
-		http.Error(w, "title is required", http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "title is required"})
 		return
 	}
 	if update.AuthorID == 0 {
-		http.Error(w, "author id is required", http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "author id is required"})
 		return
 	}
 	if update.CategoryID == 0 {
-		http.Error(w, "category id is required", http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "category id is required"})
 		return
 	}
-
-	_, ok = bookH.Authors[update.AuthorID]
-	if !ok {
-		http.Error(w, "author not found", http.StatusBadRequest)
+	if _, ok := bookH.Authors[update.AuthorID]; !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "author not found"})
 		return
 	}
-
-	_, ok = bookH.Categories[update.CategoryID]
-	if !ok {
-		http.Error(w, "category not found", http.StatusBadRequest)
+	if _, ok := bookH.Categories[update.CategoryID]; !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "category not found"})
 		return
 	}
-
 	if update.Price <= 0 {
-		http.Error(w, "price must be greater than zero", http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "price must be greater than zero"})
 		return
 	}
 	if update.Price > maxPrice {
-		http.Error(w, "price is too large", http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "price is too large"})
 		return
 	}
 
 	update.ID = book.ID
 	bookH.Books[id] = update
 
-	err = json.NewEncoder(w).Encode(update)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+	c.JSON(http.StatusOK, update)
 }
 
-func (bookH *BookHandler) DeleteBook(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-
-	idStr := r.PathValue("id")
+func (bookH *BookHandler) DeleteBook(c *gin.Context) {
+	idStr := c.Param("id")
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, err.Error())
 		return
 	}
 
 	_, ok := bookH.Books[id]
 	if !ok {
-		http.Error(w, "book not found", http.StatusNotFound)
+		c.JSON(http.StatusNotFound, gin.H{"error": "book not found"})
 		return
 	}
 
 	delete(bookH.Books, id)
 
-	w.WriteHeader(http.StatusNoContent)
+	c.JSON(http.StatusNoContent, gin.H{"status": "no content"})
 }

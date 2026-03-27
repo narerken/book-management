@@ -2,56 +2,42 @@ package handlers
 
 import (
 	"bookmanagement/models"
-	"encoding/json"
 	"net/http"
+
+	"github.com/gin-gonic/gin"
 )
 
 type AuthorHandlerInterface interface {
-	GetAllAuthors(w http.ResponseWriter, r *http.Request)
-	CreateAuthor(w http.ResponseWriter, r *http.Request)
+	GetAllAuthors(c *gin.Context)
+	CreateAuthor(c *gin.Context)
 }
 
 type AuthorHandler struct {
 	Authors map[int]models.Author
 }
 
-func (authorH *AuthorHandler) GetAllAuthors(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-
+func (authorH *AuthorHandler) GetAllAuthors(c *gin.Context) {
 	var authors []models.Author
 	for _, author := range authorH.Authors {
 		authors = append(authors, author)
 	}
 
-	w.WriteHeader(http.StatusOK)
-	err := json.NewEncoder(w).Encode(authors)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+	c.JSON(http.StatusOK, authors)
 }
 
-func (authorH *AuthorHandler) CreateAuthor(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-
+func (authorH *AuthorHandler) CreateAuthor(c *gin.Context) {
 	var author models.Author
-	err := json.NewDecoder(r.Body).Decode(&author)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if err := c.ShouldBindJSON(&author); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
 	if author.Name == "" {
-		http.Error(w, "name is required", http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"error": "name is required"})
 		return
 	}
 
 	authorH.Authors[author.ID] = author
 
-	w.WriteHeader(http.StatusCreated)
-	err = json.NewEncoder(w).Encode(author)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+	c.JSON(http.StatusCreated, author)
 }

@@ -5,6 +5,8 @@ import (
 	"bookmanagement/models"
 	"log"
 	"net/http"
+
+	"github.com/gin-gonic/gin"
 )
 
 func main() {
@@ -52,23 +54,23 @@ func main() {
 	authorH := handlers.AuthorHandler{Authors: authors}
 	categoryH := handlers.CategoryHandler{Categories: categories}
 
-	mux := http.NewServeMux()
+	r := gin.Default()
 
-	mux.HandleFunc("GET /books", bookH.GetAllBooks)
-	mux.HandleFunc("POST /books/create", bookH.CreateBook)
-	mux.HandleFunc("GET /books/{id}", bookH.GetBookById)
-	mux.HandleFunc("PUT /books/update/{id}", bookH.UpdateBook)
-	mux.HandleFunc("DELETE /books/delete/{id}", bookH.DeleteBook)
+	r.GET("/books", bookH.GetAllBooks)
+	r.POST("/books/create", bookH.CreateBook)
+	r.GET("/books/:id", bookH.GetBookById)
+	r.PUT("/books/update/:id", bookH.UpdateBook)
+	r.DELETE("/books/delete/:id", bookH.DeleteBook)
 
-	mux.HandleFunc("GET /authors", authorH.GetAllAuthors)
-	mux.HandleFunc("POST /authors/create", authorH.CreateAuthor)
+	r.GET("/authors", authorH.GetAllAuthors)
+	r.POST("/authors/create", authorH.CreateAuthor)
 
-	mux.HandleFunc("GET /categories", categoryH.GetAllCategories)
-	mux.HandleFunc("POST /categories/create", categoryH.CreateCategory)
+	r.GET("/categories", categoryH.GetAllCategories)
+	r.POST("/categories/create", categoryH.CreateCategory)
 
 	server := &http.Server{
 		Addr:    ":8080",
-		Handler: mux,
+		Handler: r,
 	}
 
 	log.Fatal(server.ListenAndServe())
